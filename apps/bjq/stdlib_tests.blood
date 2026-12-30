@@ -265,6 +265,9 @@ test "the float family computes jq's exact doubles" {
     assert run_filter("hypot(3;4)", "null", true)? == "5"
     assert run_filter("fmax(1;2), fmin(1;2)", "null", true)? == "2\n1"
     assert run_filter("fmod(7;3), fmod(-7;3), fmod(1;0)", "null", true)? == "1\n-1\nnull"
+    assert run_filter("yn(-1; 0)", "null", true)? == "1.7976931348623157e+308"
+    assert run_filter("yn(-1; 0) > 0", "null", true)? == "true"
+    assert run_filter("[yn(-3; 0), yn(1; 0), yn(-2; 0)]", "null", true)? == "[1.7976931348623157e+308,-1.7976931348623157e+308,-1.7976931348623157e+308]"
     assert refuses("\"x\" | fabs", "null")
 }
 
