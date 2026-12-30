@@ -587,7 +587,7 @@ pub fn parse_argv_bytes(raw_argv: [std.bytes.Bytes]) -> Options fails { Fault } 
         else if f == "no_filename" { o.with_filename = false; o.explicit_filename = true }
         else if f == "line_number" { o.line_number = true; o.explicit_line_number = true }
         else if f == "no_line_number" { o.line_number = false; o.explicit_line_number = true }
-        else if f == "no_context_separator" { o.context_separator = .None }
+        else if f == "no_context_separator" { o.context_separator = ContextSep {} }
         else if f == "glob_case_insensitive" { o.glob_case_insensitive = true; o.no_glob_case_insensitive = false }
         else if f == "max_columns_preview" { o.max_columns_preview = true }
         else if f == "no_max_columns_preview" { o.max_columns_preview = false }
@@ -647,7 +647,7 @@ pub fn parse_argv_bytes(raw_argv: [std.bytes.Bytes]) -> Options fails { Fault } 
                 }
             }
             else if f == "hyperlink_format" { o.hyperlink = hyperlink_value(val)? }
-            else if f == "context_separator" { o.context_separator = .Some(val.clone()) }
+            else if f == "context_separator" { o.context_separator = ContextSep { enabled: true, custom: true, bytes: unescape_field_sep(val) } }
             else if f == "glob" { validate_glob(val)?; glob_raw.push(val.clone()); glob_ci.push(false) }
             else if f == "glob_not" {
                 let neg: str = if val.starts_with("!") { val[1..val.len].clone() } else { "!$val" }

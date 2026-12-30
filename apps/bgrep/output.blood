@@ -92,9 +92,10 @@ pub const ANSI_NUMBER: str = "\x1b[0m\x1b[32m"
 pub const ANSI_MATCH: str = "\x1b[0m\x1b[1m\x1b[31m"
 
 /// Appends one context-group separator line: `sep` (default `--`) unless `--no-context-separator`.
-pub fn push_context_sep(mut out: std.bytes.Bytes, sep: Option<str>, fmt: Format) {
-    if sep is .Some(s) {
-        std.bytes.Bytes.push_str(mut out, s)
+pub fn push_context_sep(mut out: std.bytes.Bytes, sep: ContextSep, fmt: Format) {
+    if sep.enabled {
+        let bytes: [u8] = sep.bytes_or(b"--")
+        std.bytes.Bytes.push_bytes(mut out, bytes)
         push_line_term(mut out, fmt)
     }
 }

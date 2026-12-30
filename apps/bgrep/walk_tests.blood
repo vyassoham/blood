@@ -1350,17 +1350,17 @@ test "--no-ignore-parent skips ancestor ignore files but keeps the root's own .g
 test "0.1.2 -U line-mode fast path keeps trim, context-separator, and ignore/glob flags" {
     let o: Options = Options.new()
     o.trim = true
-    o.context_separator = .None
+    o.context_separator = ContextSep {}
     o.no_ignore_parent = true
     o.no_require_git = true
     o.glob_case_insensitive = true
     let f: Options = opts_without_multiline(o)
     assert f.trim && f.no_ignore_parent && f.no_require_git && f.glob_case_insensitive
-    assert f.context_separator is .None
+    assert !f.context_separator.enabled
     let custom: Options = Options.new()
-    custom.context_separator = .Some("~~")
+    custom.context_separator = ContextSep { enabled: true, custom: true, bytes: path_bytes(b"~~") }
     let fc: Options = opts_without_multiline(custom)
-    assert match fc.context_separator { Option.Some(s) => s == "~~", Option.None => false }
+    assert fc.context_separator.enabled && std.bytes.eq(fc.context_separator.bytes_or(b"--"), b"~~")
 }
 
 test "-U --trim without -o cannot bypass trimming through the plain multiline fast path" {
@@ -2308,6 +2308,17 @@ priv fn check_bad_utf8_fails(args: [std.bytes.Bytes]) -> bool {
         Fault.Usage { .. } => true,
         Fault.Help | Fault.Version | Fault.TypeList => false,
     }
+}
+
+test "issue 12856: --context-separator unescapes escapes and raw bytes" {
+    let o: Options = t_opts(["--context-separator=\\t\\x80", "x"])?
+    let copied: Options = copy_options(o)
+    assert copied.context_separator.enabled && copied.context_separator.custom
+    assert std.bytes.eq(copied.context_separator.bytes_or(b"--"), b"\t\x80")
+    assert_slice_bytes(["-I", "-N", "-C1", "--context-separator", "\\t", "one|five"], b"one\ntwo\nthree\nfour\nfive\n", "F", b"one\ntwo\n\t\nfour\nfive\n")?
+    assert_slice_bytes(["-I", "-N", "-C1", "--context-separator", "\\xff", "one|five"], b"one\ntwo\nthree\nfour\nfive\n", "F", b"one\ntwo\n\xff\nfour\nfive\n")?
+    assert_slice_bytes(["-I", "-N", "-C1", "--context-separator", "\\x00", "one|five"], b"one\ntwo\nthree\nfour\nfive\n", "F", b"one\ntwo\n\x00\nfour\nfive\n")?
+    assert_slice_bytes(["-I", "-N", "-C1", "--no-context-separator", "--context-separator", "\\n", "one|five"], b"one\ntwo\nthree\nfour\nfive\n", "F", b"one\ntwo\n\n\nfour\nfive\n")?
 }
 
 test "issue 999: --field-match-separator and --field-context-separator unescape like ripgrep" {

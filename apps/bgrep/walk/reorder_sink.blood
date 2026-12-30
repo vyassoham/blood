@@ -446,15 +446,11 @@ pub fn pop_work_item(mut st: WalkState, cfg: WalkRunCfg, pcfg: PopCfg) -> PopOut
 priv fn push_group_sep_if_needed(mut dst: std.bytes.Bytes, opts: Options) -> u64 {
     // An inter-file gap is a printed record, so `--null-data` ends it with NUL, never a stray `\n`.
     if use_heading(opts) { dst.push_byte(record_term(opts)); 1 }
-    else if (file_shape(opts) is .Context) && !opts.json {
-        match opts.context_separator {
-            Option.Some(sep) => {
-                dst.push_str(sep)
-                if opts.crlf { dst.push_str("\r\n") } else { dst.push_byte(record_term(opts)) }
-                sep.len + (if opts.crlf { 2 } else { 1 })
-            },
-            Option.None => 0,
-        }
+    else if (file_shape(opts) is .Context) && !opts.json && opts.context_separator.enabled {
+        let sep: [u8] = opts.context_separator.bytes_or(b"--")
+        dst.push_bytes(sep)
+        if opts.crlf { dst.push_str("\r\n") } else { dst.push_byte(record_term(opts)) }
+        sep.len + (if opts.crlf { 2 } else { 1 })
     } else { 0 }
 }
 

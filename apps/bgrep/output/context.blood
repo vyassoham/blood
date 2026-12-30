@@ -14,8 +14,7 @@ pub struct Paint {
     pub only_matching: bool,
     pub vimgrep: bool = false,
     pub heading: bool,
-    pub ctx_sep_on: bool = true,
-    pub ctx_sep: str = "--",
+    pub ctx_sep: ContextSep = ContextSep { enabled: true },
     pub with_filename: bool = false,
     pub invert: bool = false,
     pub word: bool = false,
@@ -33,14 +32,11 @@ pub struct Paint {
 pub fn make_paint(path: [u8], opts: Options, color: bool, shape: Shape) -> Paint {
     let fmt: Format = fmt_for(opts, color)
     let heading: bool = use_heading(opts)
-    let (ctx_sep_on, ctx_sep): (bool, str) = match opts.context_separator {
-        Option.Some(s) => (true, s.clone()),
-        Option.None => (false, ""),
-    }
+    let ctx_sep: ContextSep = ContextSep { enabled: opts.context_separator.enabled }
     let paint: Paint = Paint {
         path: std.bytes.Bytes.new(), raw_path: if opts.json { path_bytes(path) } else { std.bytes.Bytes.new() }, field_sep: FieldSep {}, ctx_field_sep: FieldSep {}, fmt,
         json: opts.json, only_matching: opts.only_matching,
-        vimgrep: opts.vimgrep, heading, ctx_sep_on, ctx_sep, with_filename: opts.with_filename,
+        vimgrep: opts.vimgrep, heading, ctx_sep, with_filename: opts.with_filename,
         invert: opts.invert, word: opts.word && !query_no_unicode(opts), ignore_case: opts.ignore_case, fixed: opts.fixed,
         no_unicode: opts.no_unicode,
         replace: Option.None,
@@ -49,6 +45,7 @@ pub fn make_paint(path: [u8], opts: Options, color: bool, shape: Shape) -> Paint
         paint.path = shown_path_bytes(path, opts.path_separator)
         paint.field_sep = clone_field_sep(opts.field_sep)
         paint.ctx_field_sep = clone_field_sep(opts.field_context_sep)
+        paint.ctx_sep = clone_context_sep(opts.context_separator)
         paint.replace = match opts.replace {
             Option.Some(t) => Option.Some(t.clone()),
             Option.None => Option.None,
@@ -147,8 +144,7 @@ priv fn emit_window_line(mut out: std.bytes.Bytes, paint: Paint, e: Engine, numb
         if paint.heading && !started {
             push_heading(mut out, paint.path.view_of(), paint.fmt, paint.with_filename, heading_gap(printed_any))
         } else if printed_any && ((last_printed == 0 && !paint.heading) || (last_printed > 0 && offset > last_printed_end)) {
-            let sep: Option<str> = if paint.ctx_sep_on { .Some(paint.ctx_sep.clone()) } else { .None }
-            push_context_sep(mut out, sep, paint.fmt)
+            push_context_sep(mut out, paint.ctx_sep, paint.fmt)
         }
         let msep: [u8] = paint.field_sep.or_default(b":")
         let csep: [u8] = paint.ctx_field_sep.or_default(b"-")

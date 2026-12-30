@@ -2072,24 +2072,24 @@ test "unsorted flush separator honors --context-separator, empty, disabled, and 
     assert push_group_sep_if_needed(mut b, o) == 3
     assert std.text.from_utf8_lossy(b.view_of()) == "--\n"
     b.clear()
-    o.context_separator = .Some("~~")
+    o.context_separator = ContextSep { enabled: true, custom: true, bytes: path_bytes(b"~~") }
     assert push_group_sep_if_needed(mut b, o) == 3
     assert std.text.from_utf8_lossy(b.view_of()) == "~~\n"
     b.clear()
-    o.context_separator = .Some("")
+    o.context_separator = ContextSep { enabled: true, custom: true, bytes: path_bytes(b"") }
     assert push_group_sep_if_needed(mut b, o) == 1
     assert std.text.from_utf8_lossy(b.view_of()) == "\n"
     b.clear()
-    o.context_separator = .None
+    o.context_separator = ContextSep {}
     assert push_group_sep_if_needed(mut b, o) == 0 && b.len() == 0
-    o.context_separator = .Some("~~")
+    o.context_separator = ContextSep { enabled: true, custom: true, bytes: path_bytes(b"~~") }
     o.crlf = true
     b.clear()
     assert push_group_sep_if_needed(mut b, o) == 4
     assert std.text.from_utf8_lossy(b.view_of()) == "~~\r\n"
     b.clear()
     o.crlf = false
-    o.context_separator = .None
+    o.context_separator = ContextSep {}
     o.heading = true
     assert push_group_sep_if_needed(mut b, o) == 1
     assert std.text.from_utf8_lossy(b.view_of()) == "\n"

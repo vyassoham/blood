@@ -823,10 +823,7 @@ pub fn copy_options(opts: Options) -> Options {
     o.case_mode = opts.case_mode
     o.field_sep = clone_field_sep(opts.field_sep)
     o.path_separator = opts.path_separator
-    o.context_separator = match opts.context_separator {
-        .Some(s) => .Some(s.clone()),
-        .None => .None,
-    }
+    o.context_separator = clone_context_sep(opts.context_separator)
     o.glob_case_insensitive = opts.glob_case_insensitive
     o.no_glob_case_insensitive = opts.no_glob_case_insensitive
     o.no_unicode = opts.no_unicode

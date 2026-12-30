@@ -288,7 +288,7 @@ pub struct Options {
     pub case_mode: CaseMode = .Sensitive,
     pub field_sep: FieldSep = FieldSep {},
     pub field_context_sep: FieldSep = FieldSep {},
-    pub context_separator: Option<str> = .None,
+    pub context_separator: ContextSep = ContextSep {},
     pub glob_case_insensitive: bool = false,
     pub no_glob_case_insensitive: bool = false,
     pub no_unicode: bool = false,
@@ -312,7 +312,7 @@ pub struct Options {
 }
 
 pub fn Options.new() -> Options {
-    Options { types: TypeFilter.empty(), context_separator: Option.Some { value: "--" } }
+    Options { types: TypeFilter.empty(), context_separator: ContextSep { enabled: true } }
 }
 
 @inline
@@ -480,11 +480,11 @@ pub fn unescape_sep(raw: str) -> (u8, u64) {
     if n == 0 { (0u8, 0u64) } else { (out.view_of()[n - 1], n) }
 }
 
-/// Unescapes `--field-match-separator` and `--field-context-separator` values using ripgrep's
-/// (`bstr::unescape_bytes`) rules: `\0`, `\\`, `\r`, `\n`, `\t`, and `\xHH` (two ASCII hex digits,
-/// producing any raw byte `0x00..=0xff`, including non-UTF-8). Any other escape stays literal; a
-/// malformed `\x` consumes the failed first byte (and, when the first byte is a hex digit, the
-/// failed second byte) before resuming scanning.
+/// Unescapes `--field-match-separator`, `--field-context-separator`, and `--context-separator`
+/// values using ripgrep's (`bstr::unescape_bytes`) rules: `\0`, `\\`, `\r`, `\n`, `\t`, and
+/// `\xHH` (two ASCII hex digits, producing any raw byte `0x00..=0xff`, including non-UTF-8). Any
+/// other escape stays literal; a malformed `\x` consumes the failed first byte (and, when the
+/// first byte is a hex digit, the failed second byte) before resuming scanning.
 pub fn unescape_field_sep(raw: str) -> std.bytes.Bytes {
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(raw.len)
     let i: u64 = 0
@@ -528,6 +528,25 @@ pub fn unescape_field_sep(raw: str) -> std.bytes.Bytes {
         }
     }
     out
+}
+
+/// Context-group separator line. Disabled in a bare struct literal; [[Options.new]] enables the
+/// default `--`. Custom bytes stay unallocated until explicitly set so defaults allocate nothing.
+pub struct ContextSep {
+    pub enabled: bool = false,
+    pub custom: bool = false,
+    pub bytes: std.bytes.Bytes = std.bytes.Bytes.new(),
+}
+
+@inline
+pub fn ContextSep.bytes_or(s: ContextSep, fallback: [u8]) -> [u8] from { s, fallback } {
+    if s.custom { s.bytes.view_of() } else { fallback }
+}
+
+@inline
+priv fn clone_context_sep(s: ContextSep) -> ContextSep {
+    if s.custom { ContextSep { enabled: s.enabled, custom: true, bytes: s.bytes.clone() } }
+    else { ContextSep { enabled: s.enabled } }
 }
 
 /// Raw byte separator for `--field-match-separator` and `--field-context-separator`.

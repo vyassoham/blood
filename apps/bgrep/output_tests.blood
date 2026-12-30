@@ -1219,6 +1219,10 @@ test "--context-separator and --no-context-separator control only the group sepa
     assert whole_out("a\nx\ny\nb\n", def)? == "a\nx\n--\nb\n"
     let custom: Options = argv_opts(["-I", "-N", "-A1", "--context-separator=~~", "a|b"])?
     assert whole_out("a\nx\ny\nb\n", custom)? == "a\nx\n~~\nb\n"
+    let tab: Options = argv_opts(["-I", "-N", "-A1", "--context-separator", "\\t", "a|b"])?
+    assert whole_out("a\nx\ny\nb\n", tab)? == "a\nx\n\t\nb\n"
+    let hex: Options = argv_opts(["-I", "-N", "-A1", "--context-separator=\\x3b", "a|b"])?
+    assert whole_out("a\nx\ny\nb\n", hex)? == "a\nx\n;\nb\n"
     let empty: Options = argv_opts(["-I", "-N", "-A1", "--context-separator=", "a|b"])?
     assert whole_out("a\nx\ny\nb\n", empty)? == "a\nx\n\nb\n"
     let none: Options = argv_opts(["-I", "-N", "-A1", "--no-context-separator", "a|b"])?
@@ -1316,7 +1320,8 @@ test "--context-separator consumes a following --no-config as its value (config 
     assert !argv_has_no_config(["bgrep", "--context-separator", "--no-config", "pat"])
     assert argv_has_no_config(["bgrep", "--no-config", "pat"])
     let o: Options = argv_opts(["--context-separator", "--no-config", "pat"])?
-    assert match o.context_separator { Option.Some(s) => s == "--no-config", Option.None => false }
+    assert o.context_separator.enabled && o.context_separator.custom
+    assert std.bytes.eq(o.context_separator.bytes_or(b"--"), b"--no-config")
 }
 
 test "-Uo --trim emits whitespace-only segments instead of dropping them" {
