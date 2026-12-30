@@ -2818,6 +2818,11 @@ test "f32 and f64 lerp handle extrapolation overflow, signed zero, and inf symme
     assert lerp64_rt(p1023, p1023_half, -4.0).to_bits() == 0xffe0_0000_0000_0000
     assert lerp64_rt(max64, max64 * 0.5, 4.0).to_bits() == (-max64).to_bits()
     assert lerp64_rt(max64, max64 * 0.5, 6.0).to_bits() == ninf64.to_bits()
+    // Opposite-sign normal endpoints with an exact subnormal midpoint round once.
+    let near_neg = -std.f64.from_bits(0x0010_0000_0000_0001)
+    let near_pos = std.f64.from_bits(0x0010_0000_0000_0003)
+    assert lerp64_rt(near_neg, near_pos, 0.5).to_bits() == 1
+    assert lerp64_rt(near_pos, near_neg, 0.5).to_bits() == 1
     // Exact -f64.MAX boundary where 2 * (a/2 + t * (d/2)) would double-round to -inf.
     let p970 = std.f64.from_bits(0x7c90_0000_0000_0000)
     let p997 = std.f64.from_bits(0x7e40_0000_0000_0000)

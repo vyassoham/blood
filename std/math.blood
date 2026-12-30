@@ -343,6 +343,9 @@ pub fn std.f64.lerp(a: f64, b: f64, t: f64) -> f64 {
     if t == 1.0 { return b }
     if a.to_bits() == b.to_bits() { return a }
     if (a <= 0.0 && b >= 0.0) || (a >= 0.0 && b <= 0.0) {
+        // Opposite-sign endpoints cannot overflow when added, and scaling their sum by 0.5
+        // avoids the subnormal rounding of `t * b + (1 - t) * a` at the exact midpoint.
+        if t == 0.5 { return (a + b) * 0.5 }
         let r = t * b + (1.0 - t) * a
         // Finite opposite-sign inputs cannot yield NaN (no overflow for `t` in `(0, 1)`; both
         // products share a sign for `t < 0` or `t > 1`), so `<= MAX` equals `!is_infinite()`.

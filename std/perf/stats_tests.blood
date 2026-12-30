@@ -578,6 +578,13 @@ test "median_sorted, quantile_sorted, and resample_median keep subnormals and ex
     assert quantile_sorted(span_sub.view_of(), 0.5).to_bits() == 3
     assert resample_median(pair1.view_of(), mut counts, mut rng).to_bits() == 1
     assert resample_median(pair3.view_of(), mut counts, mut rng).to_bits() == 3
+    // Opposite-sign normal endpoints whose exact midpoint is the smallest positive subnormal:
+    // scaling each endpoint by 0.5 separately would round twice and return bit pattern 2.
+    let near_neg = -std.f64.from_bits(0x0010_0000_0000_0001)
+    let near_pos = std.f64.from_bits(0x0010_0000_0000_0003)
+    let normal_span: Vec<f64> = [near_neg, near_pos]
+    assert median_sorted(normal_span.view_of()).to_bits() == 1
+    assert quantile_sorted(normal_span.view_of(), 0.5).to_bits() == 1
 
     let max = std.f64.MAX
     let top: Vec<f64> = [max, max]
