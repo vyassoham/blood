@@ -3102,6 +3102,49 @@ test "push_path_styled percent-encodes ESC, BEL, C1 and URI-unsafe bytes in OSC-
     }
 }
 
+test "issue 12845: push_path_styled gives Windows drive paths an empty file:// authority" {
+    let opts: Options = t_opts(["--color", "always", "--hyperlink-format", "default", "needle"])?
+    let fmt: Format = fmt_for(opts, true)
+    let drive: [u8] = b"C:\\dir\\a.txt"
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    push_path_styled(mut out, drive, fmt)
+    let raw: [u8] = out.view_of()
+    let prefix: str = "\x1b]8;;"
+    assert raw.len > prefix.len && std.bytes.eq(raw[0..prefix.len], prefix)
+    let end_url: u64 = prefix.len
+    while end_url + 1 < raw.len {
+        if raw[end_url] == 0x1Bu8 && raw[end_url + 1] == 0x5Cu8 { break }
+        end_url += 1
+    }
+    assert end_url + 1 < raw.len
+    let url: str = std.bytes.to_str(raw[prefix.len..end_url])?
+    if std.os.target_os() == 2u8 {
+        assert url == "file:///C:/dir/a.txt"
+        // Forward slashes and a lowercase drive letter keep the same empty-authority form.
+        let fwd: std.bytes.Bytes = std.bytes.Bytes.new()
+        push_path_styled(mut fwd, b"c:/dir/a.txt", fmt)
+        let fraw: [u8] = fwd.view_of()
+        let fend: u64 = prefix.len
+        while fend + 1 < fraw.len {
+            if fraw[fend] == 0x1Bu8 && fraw[fend + 1] == 0x5Cu8 { break }
+            fend += 1
+        }
+        assert std.bytes.to_str(fraw[prefix.len..fend])? == "file:///c:/dir/a.txt"
+        // `--path-separator /` rewrites the displayed path but must not lose the empty authority.
+        let shown: std.bytes.Bytes = std.bytes.Bytes.new()
+        push_path_display(mut shown, drive, Option.Some('/'), fmt)
+        let sraw: [u8] = shown.view_of()
+        let send: u64 = prefix.len
+        while send + 1 < sraw.len {
+            if sraw[send] == 0x1Bu8 && sraw[send + 1] == 0x5Cu8 { break }
+            send += 1
+        }
+        assert std.bytes.to_str(sraw[prefix.len..send])? == "file:///C:/dir/a.txt"
+    } else {
+        assert url == "file://C:%5Cdir%5Ca.txt"
+    }
+}
+
 test "hyperlink_value allowlist and -q with --stats/--json summary behavior" {
     assert HELP_TEXT.contains("  -q, --quiet                 Suppress match/path output; exit 0 on first match (--stats/--json\n                              scan all and print summary unless -m 0 or zero total patterns from\n                              -f without -v; --files --stats still scans and prints no summary)\n")
     assert hyperlink_value("none")? is HyperlinkFormat.None

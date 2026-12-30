@@ -439,12 +439,20 @@ priv fn push_osc8_url_byte(mut out: std.bytes.Bytes, b: u8) {
     }
 }
 
+/// Whether `path` starts with a Windows drive letter and colon (`C:`, `c:`). Used to put the
+/// empty authority before the drive in a `file:///C:/...` URL.
+priv fn has_windows_drive_prefix(path: [u8]) -> bool {
+    if std.os.target_os() != 2u8 || path.len < 2 || path[1] != ':' { return false }
+    (path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')
+}
+
 /// Writes `path` (raw OS bytes) wrapped in an OSC-8 `file://` hyperlink under
-/// `--hyperlink-format default` with colour on.
+/// `--hyperlink-format default` with colour on. Windows drive paths carry an empty authority
+/// (`file:///C:/...`), matching ripgrep and RFC 8089.
 pub fn push_path_styled(mut out: std.bytes.Bytes, path: [u8], fmt: Format) {
     let link: bool = fmt.color && (fmt.hyperlink is HyperlinkFormat.Default)
     if link {
-        std.bytes.Bytes.push_str(mut out, "\x1b]8;;file://")
+        std.bytes.Bytes.push_str(mut out, if has_windows_drive_prefix(path) { "\x1b]8;;file:///" } else { "\x1b]8;;file://" })
         for i in 0..path.len {
             push_osc8_url_byte(mut out, path[i])
         }
