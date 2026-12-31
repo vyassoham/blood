@@ -2464,6 +2464,28 @@ test "b2990: blood new binary .gitignore ignores the built binary stem" {
     }
 }
 
+test "issue 12812: blood new .gitignore keeps *.lib workspace member directories visible" {
+    let gi = new_gitignore()
+    let lines = gi.lines()
+    let lib_at: u64 = lines.len()
+    let keep_dir_at: u64 = lines.len()
+    for i in 0..lines.len() {
+        if lines[i] == "*.lib" {
+            lib_at = i
+        }
+        if lines[i] == "!*.lib/" {
+            keep_dir_at = i
+        }
+    }
+    // The directory-only negation must directly follow `*.lib` so Git traverses member
+    // directories like `acme.lib/`; compiled `.lib` files stay ignored by `*.lib`.
+    assert lib_at + 1u64 == keep_dir_at
+    assert gi.contains("*.lib\n!*.lib/\n")
+    // Binary packages keep the rule too, with the built binary stem still ignored.
+    assert new_bin_gitignore("hello") == "${gi}/hello\n"
+    // Workspace and library scaffolds write `new_gitignore()` verbatim (covered by their scaffold tests).
+}
+
 test "blood new: lowercases derived directory names and enforces binary entry-point casing" {
     assert new_derive_pkg_name("BloodHello") == "bloodhello"
     assert new_derive_pkg_name("My-Cool-App") == "my_cool_app"

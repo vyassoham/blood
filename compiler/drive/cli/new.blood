@@ -158,9 +158,11 @@ pub fn new_main_blood(pkg: str) -> str {
     "namespace $pkg\n\npub fn greet() -> str {\n    \"hello from $pkg\\n\"\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out(greet())?\n}\n\ntest \"greets\" {\n    assert greet() == \"hello from $pkg\\n\"\n}\n"
 }
 
-/// Generated `.gitignore` content (strictly UTF-8, LF).
+/// Generated `.gitignore` content (strictly UTF-8, LF). `!*.lib/` follows `*.lib` so a
+/// workspace member directory such as `acme.lib/` (whose `.blood` files are sources) is not
+/// hidden from Git, while compiled `.lib` files remain ignored.
 pub fn new_gitignore() -> str {
-    ".blood/\n*.exe\n*.dll\n*.pdb\n*.lib\n*.exp\n*.o\n*.obj\n"
+    ".blood/\n*.exe\n*.dll\n*.pdb\n*.lib\n!*.lib/\n*.exp\n*.o\n*.obj\n"
 }
 
 /// Generated `.gitignore` content for a binary package (strictly UTF-8, LF): appends the
