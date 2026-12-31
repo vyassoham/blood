@@ -604,6 +604,31 @@ test "Cursor optional and defaulted accessors reject non-objects, wrong state, w
     assert try { let _ = wt.opt_f64("a")?; false } catch { std.json.Bad { .. } => true }
 }
 
+test "issue 12785: Cursor optional accessors name the matched field on value errors only" {
+    let number: str = "{\"name\":42}"
+    assert_bad_field(try std.json.Cursor.new(number).opt_str("name"), 8, .Some("name"), .Number)
+    assert_bad_field(try std.json.Cursor.new(number).opt_str_raw("name"), 8, .Some("name"), .Number)
+    assert_bad_field(try std.json.Cursor.new(number).opt_bool("name"), 8, .Some("name"), .Number)
+    assert_bad_field(try std.json.Cursor.new(number).str_or("name", "fb"), 8, .Some("name"), .Number)
+    assert_bad_field(try std.json.Cursor.new(number).bool_or("name", true), 8, .Some("name"), .Number)
+
+    let boolean: str = "{\"name\":false}"
+    assert_bad_field(try std.json.Cursor.new(boolean).opt_i64("name"), 8, .Some("name"), .False)
+    assert_bad_field(try std.json.Cursor.new(boolean).opt_u64("name"), 8, .Some("name"), .False)
+    assert_bad_field(try std.json.Cursor.new(boolean).opt_f64("name"), 8, .Some("name"), .False)
+    assert_bad_field(try std.json.Cursor.new(boolean).i64_or("name", 0), 8, .Some("name"), .False)
+    assert_bad_field(try std.json.Cursor.new(boolean).u64_or("name", 0u64), 8, .Some("name"), .False)
+    assert_bad_field(try std.json.Cursor.new(boolean).f64_or("name", 0.0), 8, .Some("name"), .False)
+
+    let nested: str = "{\"outer\":{\"na\\u006de\":42,\"name\":\"ok\"}}"
+    let outer: std.json.Cursor = std.json.Cursor.new(nested).field("outer")?
+    assert_bad_field(try outer.opt_str("name"), 22, .Some("name"), .Number)
+
+    let before_match: str = "{\"bad\":01,\"name\":\"hi\"}"
+    let earlier: bool = try { let _ = std.json.Cursor.new(before_match).opt_str("name")?; false } catch { e => e.at == 7 && e.field is .None }
+    assert earlier
+}
+
 priv fn field_key_eq(raw: [u8], want: str) -> bool {
     let f: std.json.Field = std.json.Field { key_raw: raw, value: std.json.Cursor.new("1") }
     f.key_eq(want)

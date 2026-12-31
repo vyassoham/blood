@@ -925,6 +925,22 @@ pub fn std.json.Cursor.get_field(c: std.json.Cursor, key: str) -> Option<std.jso
     c.find_field(key, mut miss_at)?
 }
 
+/// Attaches `key` to a value-decoding failure that does not already name a field, moving
+/// `expected` without cloning. Earlier failures while scanning the object keep their own field.
+@cold
+priv fn cursor_bad_in_field(move err: std.json.Bad, key: str) -> std.json.Bad {
+    let std.json.Bad { at, field, expected, found } = move err
+    std.json.Bad {
+        at,
+        field: match field {
+            .Some(existing) => .Some(existing),
+            .None => .Some(key.clone()),
+        },
+        expected,
+        found,
+    }
+}
+
 /// Like `get_field`, returning `.None` when `key` is absent or its first matching value is JSON
 /// `null`. Fails `Bad` if `c` is not in value state, is not an object, exceeds
 /// `std.json.MAX_DEPTH`, or the JSON is malformed. Zero heap allocations.
@@ -937,65 +953,86 @@ pub fn std.json.Cursor.opt_field(c: std.json.Cursor, key: str) -> Option<std.jso
 }
 
 /// Decodes the optional JSON string field `key` into an owned, unescaped `str`, returning `.None`
-/// when `key` is absent or `null`. Fails `Bad` on wrong type or malformed JSON.
+/// when `key` is absent or `null`. Fails `Bad` on wrong type or malformed JSON; value errors name
+/// `key` in `Bad.field`.
 @inline
 pub fn std.json.Cursor.opt_str(c: std.json.Cursor, key: str) -> Option<str> fails { std.json.Bad } {
     match c.opt_field(key)? {
         .None => .None,
-        .Some(v) => .Some(v.as_str()?),
+        .Some(v) => {
+            let value: str = try { v.as_str()? } catch { e => fail cursor_bad_in_field(move e, key) }
+            .Some(value)
+        },
     }
 }
 
 /// Strictly validates and returns the optional JSON string field `key` as a zero-copy unquoted
 /// raw byte slice, returning `.None` when `key` is absent or `null`. Fails `Bad` on wrong type
-/// or malformed JSON. Zero heap allocations.
+/// or malformed JSON; value errors name `key` in `Bad.field`. Zero heap allocations.
 @inline
 pub fn std.json.Cursor.opt_str_raw(c: std.json.Cursor, key: str) -> Option<[u8]> fails { std.json.Bad } {
     match c.opt_field(key)? {
         .None => .None,
-        .Some(v) => .Some(v.as_str_raw()?),
+        .Some(v) => {
+            let raw: [u8] = try { v.as_str_raw()? } catch { e => fail cursor_bad_in_field(move e, key) }
+            .Some(raw)
+        },
     }
 }
 
 /// Decodes the optional JSON boolean field `key`, returning `.None` when `key` is absent or
-/// `null`. Fails `Bad` on wrong type or malformed JSON. Zero heap allocations.
+/// `null`. Fails `Bad` on wrong type or malformed JSON; value errors name `key` in `Bad.field`.
+/// Zero heap allocations.
 @inline
 pub fn std.json.Cursor.opt_bool(c: std.json.Cursor, key: str) -> Option<bool> fails { std.json.Bad } {
     match c.opt_field(key)? {
         .None => .None,
-        .Some(v) => .Some(v.as_bool()?),
+        .Some(v) => {
+            let value: bool = try { v.as_bool()? } catch { e => fail cursor_bad_in_field(move e, key) }
+            .Some(value)
+        },
     }
 }
 
 /// Decodes the optional RFC 8259 signed 64-bit integer field `key`, returning `.None` when `key`
-/// is absent or `null`. Fails `Bad` on wrong type, overflow, or malformed JSON. Zero heap
-/// allocations.
+/// is absent or `null`. Fails `Bad` on wrong type, overflow, or malformed JSON; value errors name
+/// `key` in `Bad.field`. Zero heap allocations.
 @inline
 pub fn std.json.Cursor.opt_i64(c: std.json.Cursor, key: str) -> Option<i64> fails { std.json.Bad } {
     match c.opt_field(key)? {
         .None => .None,
-        .Some(v) => .Some(v.as_i64()?),
+        .Some(v) => {
+            let value: i64 = try { v.as_i64()? } catch { e => fail cursor_bad_in_field(move e, key) }
+            .Some(value)
+        },
     }
 }
 
 /// Decodes the optional RFC 8259 unsigned 64-bit integer field `key` (rejecting negative numbers
 /// and `-0`), returning `.None` when `key` is absent or `null`. Fails `Bad` on wrong type,
-/// overflow, or malformed JSON. Zero heap allocations.
+/// overflow, or malformed JSON; value errors name `key` in `Bad.field`. Zero heap allocations.
 @inline
 pub fn std.json.Cursor.opt_u64(c: std.json.Cursor, key: str) -> Option<u64> fails { std.json.Bad } {
     match c.opt_field(key)? {
         .None => .None,
-        .Some(v) => .Some(v.as_u64()?),
+        .Some(v) => {
+            let value: u64 = try { v.as_u64()? } catch { e => fail cursor_bad_in_field(move e, key) }
+            .Some(value)
+        },
     }
 }
 
 /// Decodes the optional RFC 8259 number field `key` as an IEEE-754 `f64`, returning `.None` when
-/// `key` is absent or `null`. Fails `Bad` on wrong type or malformed JSON. Zero heap allocations.
+/// `key` is absent or `null`. Fails `Bad` on wrong type or malformed JSON; value errors name `key`
+/// in `Bad.field`. Zero heap allocations.
 @inline
 pub fn std.json.Cursor.opt_f64(c: std.json.Cursor, key: str) -> Option<f64> fails { std.json.Bad } {
     match c.opt_field(key)? {
         .None => .None,
-        .Some(v) => .Some(v.as_f64()?),
+        .Some(v) => {
+            let value: f64 = try { v.as_f64()? } catch { e => fail cursor_bad_in_field(move e, key) }
+            .Some(value)
+        },
     }
 }
 
